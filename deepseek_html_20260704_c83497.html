@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔥 WAR GAME · turn-based strategy</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            min-height: 100vh;
+            margin: 0;
+            background: radial-gradient(circle at 20% 30%, #1a2a1f, #0b130b);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+            padding: 16px;
+        }
+        .game-container {
+            background: #1e2b1c;
+            padding: 24px 24px 30px;
+            border-radius: 56px 56px 48px 48px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.8), inset 0 0 0 2px #7f9f6b;
+            border-bottom: 8px solid #4a5f3a;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 10px 18px 10px;
+            color: #efebd0;
+            text-shadow: 2px 2px 0 #1f2e1a;
+            font-weight: 600;
+            letter-spacing: 1px;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 2.1rem;
+            background: linear-gradient(135deg, #f5e56b, #d4b84c);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 10px #665522;
+            filter: drop-shadow(0 4px 4px rgba(0,0,0,0.5));
+        }
+        .turn-indicator {
+            background: #2f402a;
+            padding: 10px 20px;
+            border-radius: 60px;
+            border: 2px solid #b9b085;
+            box-shadow: inset 0 2px 4px #0f180e;
+            color: #faf5dc;
+            font-size: 1.2rem;
+        }
+        .turn-indicator span {
+            font-weight: 700;
+            color: #feda7a;
+        }
+        .battlefield {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 12px;
+            background: #2e4028;
+            padding: 24px 24px;
+            border-radius: 40px;
+            box-shadow: inset 0 -8px 0 #1d2b18, inset 0 8px 12px #3b5533;
+            margin-bottom: 20px;
+        }
+        .cell {
+            background: #3e5a34;
+            width: 90px;
+            height: 90px;
+            border-radius: 28px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.6rem;
+            font-weight: 700;
+            color: #f1f0d7;
+            box-shadow: 0 6px 0 #1a2a14, 0 8px 12px rgba(0,0,0,0.5);
+            transition: all 0.06s ease;
+            cursor: pointer;
+            text-shadow: 2px 2px 0 #1f2f18;
+            border: 2px solid #5f7a4b;
+            line-height: 1;
+            padding: 4px;
+        }
+        .cell .sub {
+            font-size: 0.7rem;
+            opacity: 0.9;
+            background: #1f301a;
+            padding: 2px 10px;
+            border-radius: 30px;
+            margin-top: 4px;
+            color: #ddd6b0;
+            border: 1px solid #788f5e;
+            font-weight: 400;
+            letter-spacing: 0.5px;
+        }
+        .cell.selected {
+            box-shadow: 0 0 0 5px #ffe484, 0 6px 0 #1a2a14;
+            transform: scale(1.02);
+            border-color: #ffd966;
+        }
+        .cell.attackable {
+            box-shadow: 0 0 0 4px #ff6b4a, 0 6px 0 #1a2a14;
+            cursor: crosshair;
+            border-color: #ff3b1a;
+        }
+        .cell.enemy-cell {
+            background: #5a3d34;
+            border-color: #aa5a44;
+        }
+        .cell.ally-cell {
+            background: #3d6b3d;
+            border-color: #82b16a;
+        }
+        .cell.empty-cell {
+            background: #314d2b;
+            border-color: #49633b;
+            color: #91a87a;
+            font-size: 2rem;
+        }
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 20px;
+            padding: 0 8px;
+        }
+        .btn {
+            background: #3f5a33;
+            border: none;
+            border-bottom: 6px solid #1d2d16;
+            padding: 14px 32px;
+            border-radius: 60px;
+            font-weight: 700;
+            font-size: 1.3rem;
+            color: #f5f0da;
+            text-shadow: 0 2px 0 #1c2a13;
+            letter-spacing: 0.8px;
+            box-shadow: 0 6px 10px rgba(0,0,0,0.4);
+            transition: 0.07s;
+            cursor: pointer;
+            flex: 1;
+            text-align: center;
+        }
+        .btn:active {
+            transform: translateY(4px);
+            border-bottom-width: 2px;
+        }
+        .btn:disabled {
+            opacity: 0.5;
+            transform: translateY(2px);
+            border-bottom-width: 3px;
+            pointer-events: none;
+            filter: grayscale(0.4);
+        }
+        .btn.reset {
+            background: #6d4f3a;
+            border-bottom-color: #3d2d1f;
+            flex: 0.6;
+        }
+        .log {
+            background: #1e2b1a;
+            color: #dbd7b0;
+            padding: 12px 22px;
+            border-radius: 50px;
+            border: 2px solid #748a5a;
+            font-size: 1.1rem;
+            font-weight: 500;
+            min-height: 4rem;
+            display: flex;
+            align-items: center;
+            flex: 2;
+            box-shadow: inset 0 4px 6px #0d150b;
+        }
+        .log span {
+            color: #fcef9a;
+            margin-right: 8px;
+        }
+        @media (max-width: 720px) {
+            .cell { width: 68px; height: 68px; font-size: 2rem; }
+            .battlefield { gap: 8px; padding: 16px; }
+            .header h1 { font-size: 1.6rem; }
+            .btn { padding: 10px 16px; font-size: 1rem; }
+        }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <div class="header">
+        <h1>⚔️ WAR · HEX</h1>
+        <div class="turn-indicator">🎯 <span id="turnDisplay">YOUR</span></div>
+    </div>
+
+    <div class="battlefield" id="board"></div>
+
+    <div class="controls">
+        <button class="btn" id="endTurnBtn">⏩ END TURN</button>
+        <button class="btn reset" id="resetBtn">⟳ RESET</button>
+    </div>
+    <div style="margin-top: 16px; display: flex; gap: 12px;">
+        <div class="log" id="logMessage"><span>📢</span> Select a unit, then attack</div>
+    </div>
+</div>
+<script>
+    (function(){
+        // ---------- GAME STATE ----------
+        const ROWS = 6;
+        const COLS = 6;
+        let board = [];
+        let selectedRow = -1, selectedCol = -1;
+        let currentTurn = 'player';   // 'player' or 'enemy'
+        let gameOver = false;
+        let logTimer = null;
+
+        // DOM refs
+        const boardEl = document.getElementById('board');
+        const turnDisplay = document.getElementById('turnDisplay');
+        const logEl = document.getElementById('logMessage');
+        const endTurnBtn = document.getElementById('endTurnBtn');
+        const resetBtn = document.getElementById('resetBtn');
+
+        // ---------- UNIT FACTORY ----------
+        function createUnit(owner, type = 'soldier') {
+            const base = { owner, type, alive: true };
+            if (type === 'soldier') return { ...base, attack: 3, health: 4, maxHealth: 4, symbol: '🪖' };
+            if (type === 'knight')   return { ...base, attack: 5, health: 6, maxHealth: 6, symbol: '🗡️' };
+            if (type === 'archer')   return { ...base, attack: 4, health: 3, maxHealth: 3, symbol: '🏹' };
+            return { ...base, attack: 2, health: 3, maxHealth: 3, symbol: '⚔️' };
+        }
+
+        // ---------- INIT / RESET ----------
+        function initBoard() {
+            board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+            // Player units (bottom two rows)
+            for (let r = 4; r < 6; r++) {
+                for (let c = 0; c < 6; c++) {
+                    let type = 'soldier';
+                    if (c === 0 || c === 5) type = 'knight';
+                    else if (c === 2 || c === 3) type = 'archer';
+                    board[r][c] = createUnit('player', type);
+                }
+            }
+            // Enemy units (top two rows)
+            for (let r = 0; r < 2; r++) {
+                for (let c = 0; c < 6; c++) {
+                    let type = 'soldier';
+                    if (c === 0 || c === 5) type = 'knight';
+                    else if (c === 2 || c === 3) type = 'archer';
+                    board[r][c] = createUnit('enemy', type);
+                }
+            }
+            // extra flavour: make some empty cells in mid
+            // but keep full for war
+            selectedRow = -1; selectedCol = -1;
+            gameOver = false;
+            currentTurn = 'player';
+            updateTurnDisplay();
+            logMessage('⚔️  New battle! Select a unit.');
+        }
+
+        // ---------- RENDER ----------
+        function render() {
+            boardEl.innerHTML = '';
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    const unit = board[r][c];
+                    const isSelected = (selectedRow === r && selectedCol === c);
+
+                    if (unit) {
+                        cell.classList.add(unit.owner === 'player' ? 'ally-cell' : 'enemy-cell');
+                        const healthPercent = Math.round((unit.health / unit.maxHealth) * 100);
+                        let healthColor = healthPercent > 60 ? '#b3d9a0' : (healthPercent > 30 ? '#e6c87a' : '#e67a5c');
+                        cell.innerHTML = `
+                            <div>${unit.symbol}</div>
+                            <div class="sub" style="background:#1b2a16; color:${healthColor}">❤️ ${unit.health}</div>
+                        `;
+                        if (isSelected) cell.classList.add('selected');
+                        // highlight attackable if it's enemy and player's turn and selected unit exists
+                        if (currentTurn === 'player' && selectedRow >= 0 && selectedCol >= 0 && !gameOver) {
+                            const selUnit = board[selectedRow][selectedCol];
+                            if (selUnit && selUnit.owner === 'player' && unit.owner === 'enemy') {
+                                // check range (adjacent)
+                                const dr = Math.abs(r - selectedRow);
+                                const dc = Math.abs(c - selectedCol);
+                                const isAdjacent = (dr <= 1 && dc <= 1 && !(dr === 0 && dc === 0));
+                                if (isAdjacent) {
+                                    cell.classList.add('attackable');
+                                }
+                            }
+                        }
+                    } else {
+                        cell.classList.add('empty-cell');
+                        cell.textContent = '·';
+                    }
+
+                    // click handler
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    cell.addEventListener('click', () => handleCellClick(r, c));
+                    boardEl.appendChild(cell);
+                }
+            }
+        }
+
+        // ---------- LOGGING ----------
+        function logMessage(msg) {
+            if (logTimer) clearTimeout(logTimer);
+            logEl.innerHTML = `<span>📢</span> ${msg}`;
+        }
+
+        function updateTurnDisplay() {
+            if (gameOver) {
+                turnDisplay.textContent = '🏁 GAME OVER';
+                return;
+            }
+            turnDisplay.textContent = currentTurn === 'player' ? 'YOUR' : 'ENEMY 🤖';
+        }
+
+        // ---------- GAME MECHANICS ----------
+        function handleCellClick(row, col) {
+            if (gameOver) return;
+            if (currentTurn === 'enemy') {
+                logMessage('⏳ Wait for enemy turn...');
+                return;
+            }
+
+            const unit = board[row][col];
+            // if there is a selected unit
+            if (selectedRow >= 0 && selectedCol >= 0) {
+                const selectedUnit = board[selectedRow][selectedCol];
+                if (!selectedUnit || selectedUnit.owner !== 'player') {
+                    // selected invalid, reset
+                    clearSelection();
+                    render();
+                    return;
+                }
+
+                // If clicked on enemy and adjacent -> attack
+                if (unit && unit.owner === 'enemy') {
+                    const dr = Math.abs(row - selectedRow);
+                    const dc = Math.abs(col - selectedCol);
+                    if (dr <= 1 && dc <= 1 && !(dr === 0 && dc === 0)) {
+                        performAttack(selectedRow, selectedCol, row, col);
+                        return;
+                    } else {
+                        logMessage('❌ Too far! Move adjacent to enemy.');
+                        return;
+                    }
+                }
+
+                // if clicked on own unit -> select that one instead
+                if (unit && unit.owner === 'player') {
+                    clearSelection();
+                    selectedRow = row;
+                    selectedCol = col;
+                    render();
+                    logMessage(`🪖 Selected ${unit.symbol} (❤️${unit.health})`);
+                    return;
+                }
+
+                // empty cell? move (only if adjacent)
+                if (!unit) {
+                    const dr = Math.abs(row - selectedRow);
+                    const dc = Math.abs(col - selectedCol);
+                    if (dr <= 1 && dc <= 1 && !(dr === 0 && dc === 0)) {
+                        // move unit
+                        board[row][col] = selectedUnit;
+                        board[selectedRow][selectedCol] = null;
+                        clearSelection();
+                        render();
+                        logMessage(`🚀 Moved to (${row+1},${col+1})`);
+                        // after move, we could end turn automatically? No, player may attack again.
+                        // but we keep turn, player can continue.
+                    } else {
+                        logMessage('🚫 Move only one step (adjacent)');
+                    }
+                    return;
+                }
+
+                // fallback
+                clearSelection();
+                render();
+                return;
+            }
+
+            // No selection: select own unit
+            if (unit && unit.owner === 'player') {
+                selectedRow = row;
+                selectedCol = col;
+                render();
+                logMessage(`🪖 Selected ${unit.symbol} (❤️${unit.health})`);
+            } else if (unit && unit.owner === 'enemy') {
+                logMessage('⚔️ That\'s an enemy! Select your unit first.');
+            } else {
+                logMessage('⬜ Empty cell. Select your unit.');
+            }
+        }
+
+        function performAttack(attackerRow, attackerCol, defenderRow, defenderCol) {
+            const attacker = board[attackerRow][attackerCol];
+            const defender = board[defenderRow][defenderCol];
+            if (!attacker || !defender) return;
+
+            const damage = attacker.attack;
+            defender.health -= damage;
+            logMessage(`💥 ${attacker.symbol} deals ${damage} damage to ${defender.symbol}!`);
+
+            if (defender.health <= 0) {
+                logMessage(`💀 ${defender.symbol} destroyed!`);
+                board[defenderRow][defenderCol] = null;
+                // check victory
+                if (checkVictory()) return;
+            }
+
+            // clear selection after attack
+            clearSelection();
+            render();
+
+            // Check if game over after attack (victory already checked)
+            if (!gameOver && currentTurn === 'player') {
+                // player turn ends after attack (as per classic wargame)
+                // we auto end turn for smoothness – but we also allow manual end.
+                // Let's auto-end after attack to make it fluid.
+                endPlayerTurn();
+            }
+        }
+
+        function checkVictory() {
+            let playerAlive = false, enemyAlive = false;
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const u = board[r][c];
+                    if (u) {
+                        if (u.owner === 'player') playerAlive = true;
+                        else if (u.owner === 'enemy') enemyAlive = true;
+                    }
+                }
+            }
+            if (!playerAlive) {
+                gameOver = true;
+                logMessage('💀 DEFEAT! Enemy crushed your forces.');
+                turnDisplay.textContent = '💀 LOST';
+                render();
+                return true;
+            }
+            if (!enemyAlive) {
+                gameOver = true;
+                logMessage('🏆 VICTORY! You annihilated the enemy!');
+                turnDisplay.textContent = '🏆 WIN';
+                render();
+                return true;
+            }
+            return false;
+        }
+
+        // ---------- TURN MANAGEMENT ----------
+        function clearSelection() {
+            selectedRow = -1;
+            selectedCol = -1;
+        }
+
+        function endPlayerTurn() {
+            if (gameOver) return;
+            if (currentTurn !== 'player') return;
+            clearSelection();
+            currentTurn = 'enemy';
+            updateTurnDisplay();
+            logMessage('🤖 Enemy turn...');
+            render();
+            // enemy AI after short delay
+            setTimeout(() => enemyTurn(), 500);
+        }
+
+        function enemyTurn() {
+            if (gameOver) return;
+            // simple AI: find an enemy unit that can attack a player unit
+            let attacked = false;
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const unit = board[r][c];
+                    if (unit && unit.owner === 'enemy') {
+                        // find adjacent player
+                        const targets = getAdjacentEnemyTargets(r, c);
+                        if (targets.length > 0) {
+                            // pick random target
+                            const target = targets[Math.floor(Math.random() * targets.length)];
+                            // attack
+                            const defender = board[target.row][target.col];
+                            const damage = unit.attack;
+                            defender.health -= damage;
+                            logMessage(`🤖 Enemy ${unit.symbol} attacks! -${damage} HP`);
+                            if (defender.health <= 0) {
+                                logMessage(`💀 Your ${defender.symbol} falls!`);
+                                board[target.row][target.col] = null;
+                                if (checkVictory()) {
+                                    render();
+                                    return;
+                                }
+                            }
+                            attacked = true;
+                            render();
+                            break; // one attack per enemy turn
+                        }
+                    }
+                }
+                if (attacked) break;
+            }
+
+            if (!attacked) {
+                // try to move enemy units closer (simple: move forward if possible)
+                let moved = false;
+                for (let r = 0; r < ROWS; r++) {
+                    for (let c = 0; c < COLS; c++) {
+                        const unit = board[r][c];
+                        if (unit && unit.owner === 'enemy') {
+                            // move down if possible (towards player)
+                            if (r + 1 < ROWS && board[r+1][c] === null) {
+                                board[r+1][c] = unit;
+                                board[r][c] = null;
+                                moved = true;
+                                logMessage(`🤖 Enemy moves forward.`);
+                                render();
+                                break;
+                            } else if (r + 1 < ROWS && c+1 < COLS && board[r+1][c+1] === null) {
+                                board[r+1][c+1] = unit;
+                                board[r][c] = null;
+                                moved = true;
+                                logMessage(`🤖 Enemy moves.`);
+                                render();
+                                break;
+                            } else if (r + 1 < ROWS && c-1 >= 0 && board[r+1][c-1] === null) {
+                                board[r+1][c-1] = unit;
+                                board[r][c] = null;
+                                moved = true;
+                                logMessage(`🤖 Enemy moves.`);
+                                render();
+                                break;
+                            }
+                        }
+                    }
+                    if (moved) break;
+                }
+                if (!moved) logMessage('🤖 Enemy holds position.');
+            }
+
+            // switch back to player
+            currentTurn = 'player';
+            updateTurnDisplay();
+            clearSelection();
+            render();
+            if (!gameOver) logMessage('🎯 Your turn. Select a unit.');
+            if (gameOver) {
+                render();
+            }
+        }
+
+        function getAdjacentEnemyTargets(row, col) {
+            const targets = [];
+            for (let dr = -1; dr <= 1; dr++) {
+                for (let dc = -1; dc <= 1; dc++) {
+                    if (dr === 0 && dc === 0) continue;
+                    const nr = row + dr, nc = col + dc;
+                    if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) {
+                        const u = board[nr][nc];
+                        if (u && u.owner === 'player') {
+                            targets.push({ row: nr, col: nc });
+                        }
+                    }
+                }
+            }
+            return targets;
+        }
+
+        // ---------- EVENT BINDINGS ----------
+        endTurnBtn.addEventListener('click', () => {
+            if (gameOver) {
+                logMessage('⛔ Game is over. Press RESET.');
+                return;
+            }
+            if (currentTurn === 'player') {
+                clearSelection();
+                render();
+                endPlayerTurn();
+            } else {
+                logMessage('⏳ Not your turn!');
+            }
+        });
+
+        resetBtn.addEventListener('click', () => {
+            initBoard();
+            clearSelection();
+            gameOver = false;
+            currentTurn = 'player';
+            updateTurnDisplay();
+            render();
+            logMessage('🔄 Board reset. Good luck!');
+        });
+
+        // ---------- START ----------
+        initBoard();
+        render();
+        logMessage('🎯 Select your unit, attack adjacent enemies.');
+    })();
+</script>
+</body>
+</html>
